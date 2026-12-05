@@ -322,11 +322,25 @@ public class PlainJson {
 		}
 	}
 
-	/** Appends s as a JSON string. */
+	/**
+	 * Appends s as a JSON string, quotes included. Text that needs no escaping is copied in one piece, so the
+	 * usual case (a log line, a protocol message) costs one pass over the characters.
+	 */
 	public static void quote(StringBuilder b, String s) {
 		b.append('"');
-		for(int i=0, n=s.length(); i < n; i++) {
+		int start = 0;
+		int n = s.length();
+		for(int i=0; i < n; i++) {
 			char c = s.charAt(i);
+			if (c >= 0x20 && c != '"' && c != '\\' && c != '\u2028' && c != '\u2029' && !Character.isSurrogate(c)) {
+				continue;
+			}
+			if (Character.isSurrogate(c) && (Character.isHighSurrogate(c) ? i+1 < n && Character.isLowSurrogate(s.charAt(i+1)) : i > 0 && Character.isHighSurrogate(s.charAt(i-1)))) {
+				// half of a valid pair: written as it is
+				continue;
+			}
+			b.append(s, start, i);
+			start = i+1;
 			switch (c) {
 			case '"': b.append("\\\""); break;
 			case '\\': b.append("\\\\"); break;
@@ -336,16 +350,17 @@ public class PlainJson {
 			case '\b': b.append("\\b"); break;
 			case '\f': b.append("\\f"); break;
 			default:
-				if (c < 0x20 || c == ' ' || c == ' ') {
-					b.append(String.format("\\u%04x", (int) c));
-				} else if (Character.isSurrogate(c) && !(Character.isHighSurrogate(c) ? i+1 < n && Character.isLowSurrogate(s.charAt(i+1)) : i > 0 && Character.isHighSurrogate(s.charAt(i-1)))) {
-					// a lone surrogate has no UTF-8 form
-					b.append(String.format("\\u%04x", (int) c));
-				} else {
-					b.append(c);
+				// a control character, a line separator JavaScript can't take in a string, or a lone surrogate
+				// (which has no UTF-8 form)
+				b.append("\\u");
+				String hex = Integer.toHexString(c);
+				for(int pad = hex.length(); pad < 4; pad++) {
+					b.append('0');
 				}
+				b.append(hex);
 			}
 		}
+		b.append(s, start, n);
 		b.append('"');
 	}
 }
