@@ -62,3 +62,10 @@ A provider can be forced with `-Dparley.json.provider=<class name>`.
 ## Build
 
 `mvn clean install` (Java 11).
+
+## Plain objects (`PlainJson`)
+
+Code that already builds and reads messages with `Map`, `List`, `String`, `Long`, `Double` and `Boolean` (the
+Debug Adapter Protocol model is one) can use `PlainJson`: `parse`, `parseObject`, `write`, the typed readers
+(`string`, `integer`, `list`, `map`, ...) and `put`. An object that can turn itself into those implements
+`JsonConvertible`. Errors are the checked `JsonException`. `PlainJson` is a Parley addition, not part of JEP 540.
